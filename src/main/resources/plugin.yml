@@ -1,4 +1,8 @@
 name: GhastBomber
-version: '1.0'
+version: '1.3'
 main: com.eduproxx.ghastbomber.GhastBomber
 api-version: '1.21'
+commands:
+  llamarghast:
+    description: Teletransporta tu Happy Ghast hacia ti
+    aliases: [ghast]
