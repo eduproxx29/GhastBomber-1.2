@@ -1,0 +1,4 @@
+name: GhastBomber
+version: '1.0'
+main: com.eduproxx.ghastbomber.GhastBomber
+api-version: '1.21'
