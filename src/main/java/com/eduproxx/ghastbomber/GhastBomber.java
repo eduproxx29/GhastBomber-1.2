@@ -3,6 +3,8 @@ package com.eduproxx.ghastbomber;
 import net.md_5.bungee.api.ChatMessageType;
 import net.md_5.bungee.api.chat.TextComponent;
 import org.bukkit.*;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandSender;
 import org.bukkit.entity.*;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -30,10 +32,11 @@ public class GhastBomber extends JavaPlugin implements Listener {
 
     private static final int MAX_TNT = 16;
     private static final int MAX_CHESTS = 4;
+    private static final long DROP_COOLDOWN_MS = 350L; // Ráfaga rápida (0.35s)
     private static final String SELECTOR_TITLE = ChatColor.DARK_GRAY + "Cofres del Happy Ghast";
     private static final String CHEST_PREFIX = ChatColor.DARK_GRAY + "Cofre #";
 
-    private NamespacedKey tntKey, chestCountKey;
+    private NamespacedKey tntKey, chestCountKey, ownerKey;
     private final NamespacedKey[] chestDataKeys = new NamespacedKey[MAX_CHESTS];
 
     private final Map<UUID, Long> dropCooldown = new HashMap<>();
@@ -44,14 +47,50 @@ public class GhastBomber extends JavaPlugin implements Listener {
     public void onEnable() {
         tntKey = new NamespacedKey(this, "ghast_tnt_ammo");
         chestCountKey = new NamespacedKey(this, "ghast_chest_count");
+        ownerKey = new NamespacedKey(this, "ghast_owner");
         for (int i = 0; i < MAX_CHESTS; i++) {
             chestDataKeys[i] = new NamespacedKey(this, "ghast_chest_data_" + i);
         }
         getServer().getPluginManager().registerEvents(this, this);
-        getLogger().info("GhastBomber 1.2 (hasta 4 cofres) activado correctamente.");
+        getLogger().info("GhastBomber 1.3 (Ráfaga rápida + /llamarghast) activado correctamente.");
     }
 
-    // 1. Equipar cofres (hasta 4), abrir selector (Shift + clic derecho) o cargar TNT
+    // Comando /llamarghast (o /ghast) para traer tu Happy Ghast hacia ti
+    @Override
+    public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (!command.getName().equalsIgnoreCase("llamarghast")) return false;
+        if (!(sender instanceof Player player)) {
+            sender.sendMessage("Solo los jugadores pueden usar este comando.");
+            return true;
+        }
+
+        UUID ownerId = player.getUniqueId();
+        Entity found = null;
+        for (World world : Bukkit.getWorlds()) {
+            for (Entity entity : world.getEntities()) {
+                if (!isHappyGhast(entity)) continue;
+                String savedOwner = entity.getPersistentDataContainer().get(ownerKey, PersistentDataType.STRING);
+                if (savedOwner != null && savedOwner.equals(ownerId.toString())) {
+                    found = entity;
+                    break;
+                }
+            }
+            if (found != null) break;
+        }
+
+        if (found == null) {
+            player.sendMessage(ChatColor.RED + "[GhastBomber] No tienes ningún Happy Ghast vinculado todavía (o está en un chunk descargado).");
+            return true;
+        }
+
+        Location targetLoc = player.getLocation().clone().add(0, 2.5, 0);
+        found.teleport(targetLoc);
+        player.playSound(targetLoc, Sound.ENTITY_GHAST_AMBIENT, 1.0f, 1.4f);
+        player.sendMessage(ChatColor.GREEN + "[GhastBomber] ¡Tu Happy Ghast ha llegado!");
+        return true;
+    }
+
+    // 1. Vincula dueño, equipa cofres (hasta 4), abre selector (Shift + clic derecho) o carga TNT
     @EventHandler
     public void onInteractGhast(PlayerInteractEntityEvent event) {
         Entity entity = event.getRightClicked();
@@ -60,6 +99,13 @@ public class GhastBomber extends JavaPlugin implements Listener {
         Player player = event.getPlayer();
         ItemStack hand = player.getInventory().getItemInMainHand();
         PersistentDataContainer pdc = entity.getPersistentDataContainer();
+
+        // Vincula automáticamente al jugador como dueño si aún no tiene uno
+        if (!pdc.has(ownerKey, PersistentDataType.STRING)) {
+            pdc.set(ownerKey, PersistentDataType.STRING, player.getUniqueId().toString());
+            player.sendMessage(ChatColor.AQUA + "[GhastBomber] ¡Happy Ghast vinculado a ti! Usa " + ChatColor.WHITE + "/llamarghast" + ChatColor.AQUA + " para llamarlo.");
+        }
+
         int chestCount = pdc.getOrDefault(chestCountKey, PersistentDataType.INTEGER, 0);
 
         // Shift + clic derecho -> abrir menú selector de cofres
@@ -189,7 +235,7 @@ public class GhastBomber extends JavaPlugin implements Listener {
         player.playSound(ghast.getLocation(), Sound.BLOCK_CHEST_CLOSE, 1.0f, 1.0f);
     }
 
-    // 2. Soltar TNT al presionar la tecla F (busca primero en Cofres #1..#4 y luego TNT directa)
+    // 2. Soltar TNT más rápido al presionar la tecla F (cooldown de 0.35s)
     @EventHandler
     public void onDropBomb(PlayerSwapHandItemsEvent event) {
         Player player = event.getPlayer();
@@ -200,7 +246,7 @@ public class GhastBomber extends JavaPlugin implements Listener {
 
         long now = System.currentTimeMillis();
         long last = dropCooldown.getOrDefault(player.getUniqueId(), 0L);
-        if (now - last < 1500) return;
+        if (now - last < DROP_COOLDOWN_MS) return;
 
         PersistentDataContainer pdc = vehicle.getPersistentDataContainer();
         int chestCount = pdc.getOrDefault(chestCountKey, PersistentDataType.INTEGER, 0);
@@ -239,7 +285,7 @@ public class GhastBomber extends JavaPlugin implements Listener {
         Location dropLoc = vehicle.getLocation().clone().add(0, -1.2, 0);
         TNTPrimed tnt = (TNTPrimed) vehicle.getWorld().spawnEntity(dropLoc, EntityType.TNT);
         tnt.setFuseTicks(45);
-        tnt.setVelocity(new Vector(0, -0.25, 0));
+        tnt.setVelocity(new Vector(0, -0.3, 0));
         tnt.setSource(player);
 
         vehicle.getWorld().playSound(dropLoc, Sound.ENTITY_TNT_PRIMED, 1.2f, 0.9f);
