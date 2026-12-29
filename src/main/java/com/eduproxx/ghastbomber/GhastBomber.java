@@ -51,7 +51,7 @@ public class GhastBomber extends JavaPlugin implements Listener {
         tntKey = new NamespacedKey(this, "ghast_tnt_ammo");
         chestCountKey = new NamespacedKey(this, "ghast_chest_count");
         ownerKey = new NamespacedKey(this, "ghast_owner");
-        speedAppliedKey = new NamespacedKey(this, "ghast_speed_x25");
+        speedAppliedKey = new NamespacedKey(this, "ghast_speed_x15");
         for (int i = 0; i < MAX_CHESTS; i++) {
             chestDataKeys[i] = new NamespacedKey(this, "ghast_chest_data_" + i);
         }
