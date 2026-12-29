@@ -35,7 +35,7 @@ public class GhastBomber extends JavaPlugin implements Listener {
     private static final int MAX_TNT = 16;
     private static final int MAX_CHESTS = 4;
     private static final long DROP_COOLDOWN_MS = 350L; // Ráfaga rápida (0.35s)
-    private static final double SPEED_MULTIPLIER = 2.5; // Velocidad x2.5
+    private static final double SPEED_MULTIPLIER = 1.5;
     private static final String SELECTOR_TITLE = ChatColor.DARK_GRAY + "Cofres del Happy Ghast";
     private static final String CHEST_PREFIX = ChatColor.DARK_GRAY + "Cofre #";
 
