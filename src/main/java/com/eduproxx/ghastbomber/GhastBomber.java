@@ -3,6 +3,8 @@ package com.eduproxx.ghastbomber;
 import net.md_5.bungee.api.ChatMessageType;
 import net.md_5.bungee.api.chat.TextComponent;
 import org.bukkit.*;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.*;
@@ -33,10 +35,11 @@ public class GhastBomber extends JavaPlugin implements Listener {
     private static final int MAX_TNT = 16;
     private static final int MAX_CHESTS = 4;
     private static final long DROP_COOLDOWN_MS = 350L; // Ráfaga rápida (0.35s)
+    private static final double SPEED_MULTIPLIER = 2.5; // Velocidad x2.5
     private static final String SELECTOR_TITLE = ChatColor.DARK_GRAY + "Cofres del Happy Ghast";
     private static final String CHEST_PREFIX = ChatColor.DARK_GRAY + "Cofre #";
 
-    private NamespacedKey tntKey, chestCountKey, ownerKey;
+    private NamespacedKey tntKey, chestCountKey, ownerKey, speedAppliedKey;
     private final NamespacedKey[] chestDataKeys = new NamespacedKey[MAX_CHESTS];
 
     private final Map<UUID, Long> dropCooldown = new HashMap<>();
@@ -48,11 +51,12 @@ public class GhastBomber extends JavaPlugin implements Listener {
         tntKey = new NamespacedKey(this, "ghast_tnt_ammo");
         chestCountKey = new NamespacedKey(this, "ghast_chest_count");
         ownerKey = new NamespacedKey(this, "ghast_owner");
+        speedAppliedKey = new NamespacedKey(this, "ghast_speed_x25");
         for (int i = 0; i < MAX_CHESTS; i++) {
             chestDataKeys[i] = new NamespacedKey(this, "ghast_chest_data_" + i);
         }
         getServer().getPluginManager().registerEvents(this, this);
-        getLogger().info("GhastBomber 1.3 (Ráfaga rápida + /llamarghast) activado correctamente.");
+        getLogger().info("GhastBomber 1.4 (Velocidad x2.5 + Ráfaga rápida + /llamarghast) activado correctamente.");
     }
 
     // Comando /llamarghast (o /ghast) para traer tu Happy Ghast hacia ti
@@ -83,6 +87,7 @@ public class GhastBomber extends JavaPlugin implements Listener {
             return true;
         }
 
+        applySpeedBoost(found);
         Location targetLoc = player.getLocation().clone().add(0, 2.5, 0);
         found.teleport(targetLoc);
         player.playSound(targetLoc, Sound.ENTITY_GHAST_AMBIENT, 1.0f, 1.4f);
@@ -90,11 +95,13 @@ public class GhastBomber extends JavaPlugin implements Listener {
         return true;
     }
 
-    // 1. Vincula dueño, equipa cofres (hasta 4), abre selector (Shift + clic derecho) o carga TNT
+    // 1. Vincula dueño, aplica velocidad x2.5, equipa cofres (hasta 4), abre selector (Shift + clic derecho) o carga TNT
     @EventHandler
     public void onInteractGhast(PlayerInteractEntityEvent event) {
         Entity entity = event.getRightClicked();
         if (!isHappyGhast(entity)) return;
+
+        applySpeedBoost(entity);
 
         Player player = event.getPlayer();
         ItemStack hand = player.getInventory().getItemInMainHand();
@@ -322,6 +329,23 @@ public class GhastBomber extends JavaPlugin implements Listener {
         if (isHappyGhast(event.getEntity()) && event.getDamager() instanceof TNTPrimed) {
             event.setCancelled(true);
         }
+    }
+
+    // Aplica velocidad x2.5 al Happy Ghast una sola vez
+    private void applySpeedBoost(Entity entity) {
+        if (!(entity instanceof LivingEntity living)) return;
+        PersistentDataContainer pdc = entity.getPersistentDataContainer();
+        if (pdc.getOrDefault(speedAppliedKey, PersistentDataType.BYTE, (byte) 0) == 1) return;
+
+        AttributeInstance flyAttr = living.getAttribute(Attribute.FLYING_SPEED);
+        if (flyAttr != null) {
+            flyAttr.setBaseValue(flyAttr.getDefaultValue() * SPEED_MULTIPLIER);
+        }
+        AttributeInstance moveAttr = living.getAttribute(Attribute.MOVEMENT_SPEED);
+        if (moveAttr != null) {
+            moveAttr.setBaseValue(moveAttr.getDefaultValue() * SPEED_MULTIPLIER);
+        }
+        pdc.set(speedAppliedKey, PersistentDataType.BYTE, (byte) 1);
     }
 
     private int countTotalChestTNT(PersistentDataContainer pdc, int chestCount) {
